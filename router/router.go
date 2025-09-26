@@ -1,31 +1,28 @@
 package router
 
 import (
-	"log"
+	mainapp "service-study-progress/app"
 	"service-study-progress/internal/handler"
+	"service-study-progress/middleware"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 )
 
 func Setup() {
-	fiber_app := fiber.New(fiber.Config{
-		Prefork:       false,
-		CaseSensitive: true,
-		StrictRouting: true,
-		ServerHeader:  "Fiber",
-		AppName:       "Study-Progress v1.0.0",
+	app := fiber.New(fiber.Config{
+		// Prefork: true,
 	})
-	fiber_app.Use(cors.New(cors.Config{
-		AllowOrigins: "*",
-		AllowHeaders: "Origin,Content-Type,Accept,Authorization,X-Requested-With",
-		AllowMethods: "GET, POST, PUT, DELETE, OPTIONS",
-	}))
-	setupRouter(fiber_app)
+	app.Use(cors.New())
+	setupRouter(app)
 
-	log.Fatal(fiber_app.Listen(":3002"))
+	port := mainapp.Config("WEB_PORT")
+	if len(port) == 0 {
+		port = "4000"
+	}
+	_ = app.Listen(":" + port)
 }
 func setupRouter(fiber_app *fiber.App) {
 	api := fiber_app.Group("/api")
-	api.Get("/progress", handler.UpdateLessonDataByStudent)
+	api.Post("/flush-message-kafka", middleware.ValidateStudentToken(), handler.FlushMessageKafka)
 }

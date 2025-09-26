@@ -9,11 +9,6 @@ func ResponseSuccess(c *fiber.Ctx, code int, message string, data interface{}) e
 		"data":    data,
 		"message": message,
 	}
-
-	if warning := c.Locals("service_expiry_warning"); warning != nil {
-		response["service_expiry_warning"] = warning
-	}
-
 	return c.Status(code).JSON(response)
 }
 

@@ -2,7 +2,7 @@ package handler
 
 import (
 	"service-study-progress/internal/consts"
-	"service-study-progress/internal/repo"
+	"service-study-progress/internal/producer"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -19,11 +19,16 @@ type InputStudyProgress struct {
 	CenterID     uuid.UUID `json:"-"`
 }
 
-func UpdateLessonDataByStudent(c *fiber.Ctx) error {
-	// Kiểm tra quyền truy cập và phân tích body
-	tokenData, err := repo.GetTokenData(c)
-	if err != nil || tokenData.RoleId != consts.Student {
-		return ResponseError(c, fiber.StatusForbidden, "invalid", consts.ERROR_PERMISSION_DENIED)
+func FlushMessageKafka(c *fiber.Ctx) error {
+	studentIDStr, ok := c.Locals("student_id").(string)
+	if !ok {
+		logrus.Error("student_id not found or invalid type")
+		return ResponseError(c, fiber.StatusBadRequest, "invalid student_id", "Student ID not found")
+	}
+	studentID, err := uuid.Parse(studentIDStr)
+	if err != nil {
+		logrus.Error("Invalid student_id format:", err)
+		return ResponseError(c, fiber.StatusBadRequest, "invalid student_id", "Invalid student ID format")
 	}
 	var input InputStudyProgress
 	if err := c.BodyParser(&input); err != nil {
@@ -31,14 +36,14 @@ func UpdateLessonDataByStudent(c *fiber.Ctx) error {
 	}
 	studyProducer := producer.GetInstance()
 	if err := studyProducer.AddProgress(
-		tokenData.ID,
+		studentID,
 		input.ClassId,
 		input.LessonDataId,
 		input.Progress,
 		input.Completed,
 	); err != nil {
 		logrus.Error(err)
-		return ResponseError(c, fiber.StatusInternalServerError, "update failed", consts.UpdateFail)
+		return nil
 	}
 
 	return ResponseSuccess(c, fiber.StatusOK, consts.UpdateSuccess, nil)
